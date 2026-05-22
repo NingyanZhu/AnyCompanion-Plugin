@@ -1,0 +1,16 @@
+{
+  "name": "companion-hook-electron",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cross-platform Electron desktop companion driven by SemaClaw / Claude Code lifecycle hooks.",
+  "main": "app/main.js",
+  "scripts": {
+    "companion": "node cli/companion.js",
+    "start": "node cli/companion.js show idle",
+    "kill": "node cli/companion.js kill",
+    "status": "node cli/companion.js status"
+  },
+  "devDependencies": {
+    "electron": "^32.2.0"
+  }
+}

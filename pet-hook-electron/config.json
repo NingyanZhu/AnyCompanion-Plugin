@@ -1,0 +1,11 @@
+{
+  "enabled": true,
+  "companion": "dog",
+  "persistent": true,
+  "oneshot_dwell_ms": 5000,
+  "day_start": 8,
+  "day_end": 18,
+  "stop_dwell_ms": 5000,
+  "long_press_ms": 1200,
+  "max_size": 160
+}

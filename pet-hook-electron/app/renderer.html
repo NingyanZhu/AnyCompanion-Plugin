@@ -1,0 +1,88 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body {
+    margin: 0; padding: 0;
+    background: transparent;
+    overflow: hidden;
+    width: 100vw; height: 100vh;
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: grab;
+  }
+  body:active { cursor: grabbing; }
+  #companion {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    max-width: 100%; max-height: 100%;
+    pointer-events: auto;
+    -webkit-user-drag: none;
+  }
+</style>
+</head>
+<body>
+  <img id="companion" alt="" draggable="false" />
+<script>
+  // Renderer-side concerns:
+  //   1. swap <img src> when main sends `set-mode`
+  //   2. JS-based window drag (forwards mouse deltas to main)
+  //   3. long-press (no movement, >= long_press_ms) -> tell main to hide
+
+  const img = document.getElementById('companion');
+  let pressing = false;
+  let moved = false;
+  let lastScreen = { x: 0, y: 0 };
+  let longPressTimer = null;
+  let longPressMs = 1200;
+
+  function clearLong() {
+    if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
+  }
+
+  document.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    pressing = true;
+    moved = false;
+    lastScreen = { x: e.screenX, y: e.screenY };
+    clearLong();
+    longPressTimer = setTimeout(() => {
+      if (pressing && !moved) {
+        window.companionBridge.longPressHide();
+        pressing = false;
+      }
+    }, longPressMs);
+  });
+
+  document.addEventListener('mousemove', (e) => {
+    if (!pressing) return;
+    const dx = e.screenX - lastScreen.x;
+    const dy = e.screenY - lastScreen.y;
+    if (!moved && Math.abs(dx) + Math.abs(dy) < 3) return;
+    moved = true;
+    clearLong();
+    lastScreen = { x: e.screenX, y: e.screenY };
+    window.companionBridge.dragMove({ dx, dy });
+  });
+
+  function endDrag() {
+    pressing = false;
+    moved = false;
+    clearLong();
+  }
+  document.addEventListener('mouseup', endDrag);
+  document.addEventListener('mouseleave', endDrag);
+
+  window.companionBridge.onSetMode(({ mode, url, max_size }) => {
+    // Bust the cache so a re-show of the same mode restarts the animation.
+    img.src = url + (url.includes('?') ? '&' : '?') + 't=' + Date.now();
+    if (max_size) {
+      img.style.maxWidth = max_size + 'px';
+      img.style.maxHeight = max_size + 'px';
+    }
+  });
+</script>
+</body>
+</html>

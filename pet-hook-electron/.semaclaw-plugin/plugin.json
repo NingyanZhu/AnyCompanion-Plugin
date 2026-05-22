@@ -1,0 +1,10 @@
+{
+  "name": "companion-hook-electron",
+  "description": "Cross-platform Electron variant of companion-hook — desktop companion driven by UserPromptSubmit/Stop hooks, transparent draggable animation window, long-press hide. Supports per-companion resource folders (pets, idols, mascots…). No Python/Tk required.",
+  "version": "0.1.0",
+  "author": {
+    "name": "NingyanZhu",
+    "email": "nzhu9313@gmail.com"
+  },
+  "keywords": ["desktop-companion", "overlay", "hooks", "electron", "anycompanion"]
+}
