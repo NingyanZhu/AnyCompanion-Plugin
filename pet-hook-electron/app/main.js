@@ -57,6 +57,16 @@ function loadConfig() {
   }
 }
 
+// --- GPU log noise suppression ---------------------------------------------
+// On some Macs, Electron's ANGLE GL backend fails an internal
+// `eglQueryDeviceAttribEXT` query and logs a benign `ERROR:gl_display.cc`
+// line ~20×/second. It's harmless (the companion still renders), but the
+// daemon's stdout/stderr is appended to ~/.anycompanion/companion-electron.log
+// forever (see cli/companion.js), so the file grows without bound (observed
+// at 140M+). Raise Chromium's log level to FATAL so this driver chatter
+// never reaches the log. Must be set before app is ready.
+app.commandLine.appendSwitch('log-level', '3');
+
 // --- single-instance enforcement -------------------------------------------
 // Give the app a unique identity so the single-instance lock key (derived
 // from app name / userData path) doesn't collide with other Electron-based

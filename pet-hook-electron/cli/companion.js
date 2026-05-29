@@ -30,6 +30,14 @@ const STATE_DIR = path.join(os.homedir(), '.anycompanion');
 fs.mkdirSync(STATE_DIR, { recursive: true });
 const PID_PATH = path.join(STATE_DIR, 'companion-electron.pid');
 const LOG_PATH = path.join(STATE_DIR, 'companion-electron.log');
+// Bound the daemon log as a fallback: even with GPU-noise suppression in
+// app/main.js, a future regression (or any other chatty error) shouldn't be
+// able to balloon this file again — we once observed it hit 140M+. Before
+// each spawn we rotate the log to a single `.old` backup once it crosses the
+// cap, so on-disk usage stays bounded at ~2× LOG_MAX_BYTES. This is checked
+// at spawn time (the fd is held open for a daemon's whole run), which suffices
+// because the daemon is restarted across idle-exit, reboots and hook gaps.
+const LOG_MAX_BYTES = 5 * 1024 * 1024; // 5 MiB
 const IPC_PATH = process.platform === 'win32'
   ? '\\\\.\\pipe\\anycompanion-electron'
   : path.join(STATE_DIR, 'companion-electron.sock');
@@ -129,6 +137,20 @@ function resolveElectronBinary() {
   return null;
 }
 
+// Rotate the daemon log to a single `.old` backup if it has grown past the
+// cap. Called right before we (re)open the log for a fresh spawn. Best-effort:
+// any fs error is swallowed since logging must never block starting the
+// companion.
+function rotateLogIfLarge() {
+  try {
+    if (fs.statSync(LOG_PATH).size > LOG_MAX_BYTES) {
+      fs.renameSync(LOG_PATH, `${LOG_PATH}.old`); // clobbers any prior .old
+    }
+  } catch {
+    // file doesn't exist yet, or rename failed — nothing to rotate.
+  }
+}
+
 // One-time bootstrap: if electron isn't in node_modules yet, kick off
 // `npm install` in the background. The current hook event won't render —
 // we leave a sentinel file so we don't spawn a second install in parallel.
@@ -139,6 +161,7 @@ function bootstrapInstall() {
     return;
   }
   try { fs.writeFileSync(sentinel, String(Date.now())); } catch {}
+  rotateLogIfLarge();
   const logFd = fs.openSync(LOG_PATH, 'a');
   fs.writeSync(logFd,
     `[${new Date().toISOString()}] electron not found, running 'npm install' in background...\n`);
@@ -174,6 +197,7 @@ async function spawnDaemon() {
   if (process.platform !== 'win32') {
     try { fs.unlinkSync(IPC_PATH); } catch {}
   }
+  rotateLogIfLarge();
   const logFd = fs.openSync(LOG_PATH, 'a');
   spawn(electron, [MAIN_JS], {
     detached: true,
